@@ -1,0 +1,83 @@
+# Save as .github/workflows/refresh-data.yml
+# Repo layout expected: index.html (the game), build_data.py, and this workflow.
+name: Refresh data and deploy
+
+on:
+  schedule:
+    - cron: "0 6 8 * *"   # 8th of every month, 06:00 UTC (the new dump is usually out by then)
+  workflow_dispatch:       # lets you run it by hand from the Actions tab
+  push:
+    branches: [main]       # redeploys when you change the game; reuses cached data
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Find the newest Clickstream month
+        id: month
+        run: |
+          for back in 1 2 3; do
+            ym=$(date -u -d "$(date -u +%Y-%m-01) -$back month" +%Y-%m)
+            url="https://dumps.wikimedia.org/other/clickstream/$ym/clickstream-enwiki-$ym.tsv.gz"
+            if curl -sfI "$url" > /dev/null; then
+              echo "ym=$ym" >> "$GITHUB_OUTPUT"
+              echo "url=$url" >> "$GITHUB_OUTPUT"
+              echo "Using $ym"
+              exit 0
+            fi
+          done
+          echo "No Clickstream file found" >&2
+          exit 1
+
+      - name: Restore data for this month if already built
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: site/data
+          key: data-${{ steps.month.outputs.ym }}
+
+      - name: Download Clickstream
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: curl -sf -o clickstream.tsv.gz "${{ steps.month.outputs.url }}"
+
+      - name: Build data
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: >
+          python build_data.py clickstream.tsv.gz
+          --user-agent "LinklessGame/0.1 (${{ vars.CONTACT_EMAIL }})"
+          --out site/data --limit 2000
+
+      - name: Assemble site
+        run: cp index.html site/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
