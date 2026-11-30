@@ -14,7 +14,7 @@ Usage:
 
 Requires Python 3.9+, standard library only. Needs internet for the Wikipedia API.
 """
-import argparse, collections, gzip, hashlib, json, re, sys, time, urllib.parse, urllib.request
+import argparse, collections, gzip, hashlib, json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 API = "https://en.wikipedia.org/w/api.php"
@@ -28,7 +28,8 @@ DATEY = re.compile(r"^(\d{1,4}(_BC)?s?|(?:%s)(_\d{1,2})?|\d{1,2}_(?:%s)|\d{4}_in
 def api(ua, **params):
     params.update(format="json", formatversion="2", maxlag="5")
     url = API + "?" + urllib.parse.urlencode(params)
-    for attempt in range(5):
+    for attempt in range(8):
+        wait = min(5 * 2 ** attempt, 120)
         try:
             req = urllib.request.Request(url, headers={"User-Agent": ua})
             with urllib.request.urlopen(req, timeout=30) as r:
@@ -38,9 +39,15 @@ def api(ua, **params):
                 continue
             time.sleep(DELAY)
             return data
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503):  # throttled: honor Retry-After if given
+                ra = e.headers.get("Retry-After", "")
+                wait = int(ra) if ra.isdigit() else wait
+            print("  API retry (%s), waiting %ds" % (e, wait), file=sys.stderr)
+            time.sleep(wait)
         except Exception as e:
             print("  API retry (%s)" % e, file=sys.stderr)
-            time.sleep(2 ** attempt)
+            time.sleep(wait)
     raise RuntimeError("API failed repeatedly: " + url[:120])
 
 
@@ -121,6 +128,9 @@ def main():
     ap.add_argument("--min-clicked", type=int, default=15, help="min links with >= 10 clicks")
     ap.add_argument("--allow-list", help="optional text file of titles, one per line (e.g. Vital Articles)")
     a = ap.parse_args()
+    if not re.search(r"@|https?://", a.user_agent):
+        sys.exit("User-Agent needs a contact email or URL, e.g. 'LinklessGame/0.1 (https://github.com/you/linkless)'. "
+                 "Wikipedia throttles anonymous-looking clients.")
 
     allow = None
     if a.allow_list:
