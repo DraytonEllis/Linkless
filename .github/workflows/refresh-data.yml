@@ -50,7 +50,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: site/data
-          key: data-${{ steps.month.outputs.ym }}
+          key: data-v2-${{ steps.month.outputs.ym }}
 
       - name: Download Clickstream
         if: steps.cache.outputs.cache-hit != 'true'
