@@ -3,102 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Linkless: guess the least-clicked link</title>
+<title>Linkless: delve into Wikipedia</title>
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#f7f5f0;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e2dfd7;--acc:#2f6fed;--good:#1f9d55;--bad:#d64545;--bar:#cfd9f5}
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#0f0c0a;--card:#1c1713;--card2:#241d17;--ink:#ece1cc;--mute:#a29683;--line:#3d3228;--acc:#e8963a;--accink:#1a1108;--bad:#e0654f;--gold:#f2c14e;--bar:#33271b;
+--t-Legendary:#f2c14e;--t-Epic:#b784e6;--t-Rare:#5aa5ea;--t-Uncommon:#66c777;--t-Common:#a8a39a}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16171a;--card:#202126;--ink:#f0f0f2;--mute:#9a9aa3;--line:#33343b;--acc:#6b9bff;--good:#4cc784;--bad:#ff7070;--bar:#2c3a63}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#16171a;--card:#202126;--ink:#f0f0f2;--mute:#9a9aa3;--line:#33343b;--acc:#6b9bff;--good:#4cc784;--bad:#ff7070;--bar:#2c3a63}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,'Times New Roman',serif}
-main{max-width:620px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:28px;margin:8px 0 2px;letter-spacing:-.5px}
-.sub{color:var(--mute);margin:0 0 18px;font-family:system-ui,sans-serif;font-size:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px}
+body{margin:0;color:var(--ink);font:16px/1.5 'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;
+  background:radial-gradient(ellipse 80% 40% at 50% 0,#4a2d14 0,#1d130c 45%,#0f0c0a 80%) fixed,var(--bg)}
+main{max-width:620px;margin:0 auto;padding:22px 16px 48px}
+h1{font-size:30px;margin:6px 0 2px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);text-shadow:0 0 22px #e8963a66,0 2px 0 #000}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px;font-style:italic}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:6px;padding:22px;margin-bottom:14px;
+  box-shadow:inset 0 0 0 3px #15100c,inset 0 0 0 4px #4a3a2b,0 10px 30px #000a}
 .meta{display:flex;justify-content:space-between;font:13px system-ui,sans-serif;color:var(--mute)}
-.title{font-size:34px;margin:10px 0 4px;line-height:1.15}
-.title a{color:var(--ink);text-decoration:none}
-.verdict a{color:var(--acc)}
+.enter,.sect{font:600 12px system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.enter{margin-top:12px}.sect{margin:16px 0 6px}
+.title{font-size:34px;line-height:1.15;margin:2px 0 6px}
+.stats{font:14px system-ui,sans-serif;color:var(--mute);margin:0 0 10px}.stats b{color:var(--ink)}
 .hint{font:14px system-ui,sans-serif;color:var(--mute);margin:0 0 14px}
-.wrap{position:relative}
-input{width:100%;padding:13px 14px;font:17px system-ui,sans-serif;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-input:focus{outline:none;border-color:var(--acc)}
-.sug{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.15)}
-.sug button{display:block;width:100%;text-align:left;padding:10px 14px;border:0;background:none;color:var(--ink);font:16px system-ui,sans-serif;cursor:pointer}
-.sug button:hover,.sug button.on{background:var(--bar)}
-button.main{margin-top:12px;width:100%;padding:13px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer}
-button.main:disabled{opacity:.45;cursor:default}
-.msg{min-height:20px;margin-top:8px;font:14px system-ui,sans-serif;color:var(--bad)}
-.score{font:700 54px system-ui,sans-serif;line-height:1}
+input{width:100%;padding:13px 14px;font:17px system-ui,sans-serif;border:2px solid var(--line);border-radius:6px;background:#120d0a;color:var(--ink)}
+input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px #e8963a33}
+button.main{margin-top:12px;width:100%;padding:13px;border:1px solid #ffc07a66;border-radius:6px;background:linear-gradient(#f0a24c,#d98424);color:var(--accink);font:700 16px system-ui,sans-serif;letter-spacing:.04em;cursor:pointer}
+button.main:hover{filter:brightness(1.08)}
+.msg{min-height:20px;margin-top:8px;font:14px system-ui,sans-serif}
+.msg.trap{color:var(--bad)}.msg.key{color:var(--gold)}
+.score{font:700 54px system-ui,sans-serif;line-height:1;margin-top:6px}
 .score small{font:500 16px system-ui,sans-serif;color:var(--mute)}
-.verdict{font:15px system-ui,sans-serif;margin:6px 0 14px;color:var(--mute)}
+.verdict{font:15px/1.5 system-ui,sans-serif;margin:8px 0 10px;color:var(--mute)}
+.verdict b{color:var(--ink)}.verdict a{color:var(--acc)}
+.facts{font:14px/1.5 system-ui,sans-serif}.facts div{margin-top:4px}
 .list{font:14px system-ui,sans-serif;max-height:340px;overflow-y:auto}
-.row{position:relative;display:flex;justify-content:space-between;padding:6px 10px;border-radius:6px;margin-bottom:2px;overflow:hidden}
-.row i{position:absolute;left:0;top:0;bottom:0;background:var(--bar);z-index:0}
-.row span{position:relative;z-index:1}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:8px 10px;border-radius:5px;margin-bottom:3px;background:#17110c}
 .row.me{outline:2px solid var(--acc)}
-.row.best span:last-child{color:var(--good);font-weight:600}
-.dots{display:flex;gap:6px}.dots b{width:26px;height:6px;border-radius:3px;background:var(--line)}.dots b.d{background:var(--acc)}
+.row span:last-child{text-align:right;color:var(--mute)}
+.modes{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.modes button{padding:7px 14px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px system-ui,sans-serif;cursor:pointer}
+.modes button.on{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.trail{display:flex;gap:8px;margin:0 0 14px}
+.trail b{width:16px;height:16px;border-radius:50%;border:2px solid var(--line)}
+.trail b.done{border-color:#000a}
+.trail b.now{border-color:var(--acc);animation:flick 1.6s ease-in-out infinite}
+@keyframes flick{0%,100%{box-shadow:0 0 4px #e8963a99}50%{box-shadow:0 0 12px #e8963a}}
+@media (prefers-reduced-motion:reduce){.trail b.now{animation:none}}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;background:var(--bar);border-radius:6px;font:15px system-ui,sans-serif}
+.confirm span{flex:1 1 100%}
+.confirm button{padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui,sans-serif;cursor:pointer}
+.confirm button:first-of-type{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+#hints{margin-top:12px;padding:10px 12px;border-radius:6px;background:#16100b;border:1px dashed #6a5035;font:14px/1.5 system-ui,sans-serif}
+#hints .clue{margin-top:6px}#hints .clue b{color:var(--acc)}
+#hints .src{margin-top:8px;font-size:12px;opacity:.75}
+#hints a{color:var(--acc)}
 footer{font:12px/1.5 system-ui,sans-serif;color:var(--mute);margin-top:24px}
 footer a{color:var(--acc)}
 .hide{display:none}
-.stats{font:14px system-ui,sans-serif;color:var(--mute);margin:0 0 10px}
-.stats b{color:var(--ink)}
-#hints{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bar);font:14px/1.5 system-ui,sans-serif}
-#hints div{margin-top:4px}
-.modes{display:flex;gap:6px;margin:0 0 14px}
-.modes button{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px system-ui,sans-serif;cursor:pointer}
-.modes button.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;background:var(--bar);border-radius:10px;font:15px system-ui,sans-serif}
-.confirm span{flex:1 1 100%}
-.confirm button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui,sans-serif;cursor:pointer}
-.confirm button:first-of-type{background:var(--acc);color:#fff;border-color:var(--acc)}
 </style>
 </head>
 <body>
 <main>
 <h1>Linkless</h1>
-<p class="sub">Guess a link on the Wikipedia page that readers almost never click. Higher loot wins.</p>
+<p class="sub">Every Wikipedia page is a chamber, every link a passage. Name one that adventurers almost never take. The rarer the find, the richer the loot.</p>
 
-<div class="modes" id="tabs"><button data-t="daily" class="on">Daily 5</button><button data-t="practice">Practice</button></div>
-<div class="modes hide" id="diff"><button data-m="easy">Easy</button><button data-m="all" class="on">Mixed</button><button data-m="hard">Hard</button></div>
+<div class="modes" id="tabs"><button data-t="daily" class="on">Daily Delve</button><button data-t="practice">Free Roam</button></div>
+<div class="modes hide" id="diff"><button data-m="easy">Crypt</button><button data-m="all" class="on">Catacombs</button><button data-m="hard">Abyss</button></div>
+<div class="trail" id="trail" aria-label="Delve progress"></div>
 
-<div id="load" class="card hide"><span id="lm">Loading…</span></div>
+<div id="load" class="card hide"><span id="lm">Lighting the torches…</span></div>
 
 <div id="play" class="card">
   <div class="meta"><span id="rn"></span><span id="tot"></span></div>
-  <div class="title"><a id="tl" target="_blank" rel="noopener"></a></div>
+  <div class="enter">You enter…</div>
+  <div class="title" id="tl"></div>
   <div class="stats" id="st"></div>
-  <p class="hint">Name a link found on this page. Hidden ones in templates and navboxes count. Each wrong guess costs 5 loot but unlocks a hint.</p>
-  <div class="wrap">
-    <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a link from this page…">
-  </div>
+  <p class="hint">Name a link that leads out of this chamber. Passages hidden in templates and navboxes count too. Every wrong guess springs a trap (−5 loot) but lights a torch.</p>
+  <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your guess" placeholder="Name a passage…">
   <div class="msg" id="msg"></div>
   <div class="confirm hide" id="cf"></div>
   <div id="hints" class="hide"></div>
-  <button class="main" id="go">Lock in guess</button>
+  <button class="main" id="go">Step through</button>
 </div>
 
 <div id="rev" class="card hide">
   <div class="meta"><span id="rn2"></span><span id="tot2"></span></div>
+  <div class="enter">Chamber cleared</div>
   <div class="score"><span id="sc"></span> <small>loot</small></div>
   <div class="verdict" id="vd"></div>
-  <div class="verdict"><a id="wl" target="_blank" rel="noopener">Read the article</a> · <a id="gl" target="_blank" rel="noopener">Read about your guess</a></div>
+  <div class="verdict"><a id="wl" target="_blank" rel="noopener">📜 Read the chamber’s tome</a> · <a id="gl" target="_blank" rel="noopener">🔍 Inspect your find</a></div>
+  <div class="sect">Chamber lore</div>
+  <div class="facts" id="ff"></div>
+  <div class="sect">The vault</div>
   <div class="list" id="ls"></div>
-  <button class="main" id="nx">Next page</button>
+  <button class="main" id="nx">Descend</button>
 </div>
 
 <div id="end" class="card hide">
-  <div class="meta"><span>Game over</span></div>
+  <div class="meta"><span>Delve complete</span></div>
   <div class="score"><span id="fs"></span> <small>loot</small></div>
   <div class="verdict" id="fv"></div>
+  <div class="sect">Your haul</div>
   <div class="list" id="hist"></div>
   <button class="main" id="sh">Copy result to share</button>
-  <button class="main" id="again">Play again</button>
+  <button class="main" id="again">Delve again</button>
 </div>
 
-<footer><span id="dn" class="hide"><b>Demo mode:</b> couldn’t load the data files, so these are made-up placeholder pages. </span>Click counts come from the Wikimedia Clickstream. Clue text comes from Wikipedia (CC BY-SA 4.0). &ldquo;&lt;10&rdquo; marks links that are on the page but had fewer than 10 clicks that month. Powered by Wikipedia and the Wikimedia Clickstream. Not affiliated with or endorsed by Wikimedia.</footer>
+<footer><span id="dn" class="hide"><b>Demo mode:</b> couldn’t load the data files, so these are made-up placeholder chambers. </span>Click counts come from the Wikimedia Clickstream. Clue text comes from Wikipedia (CC BY-SA 4.0). &ldquo;&lt;10&rdquo; marks passages that exist on the page but had fewer than 10 clicks that month. Powered by Wikipedia and the Wikimedia Clickstream. Not affiliated with or endorsed by Wikimedia.</footer>
 </main>
 
 <script>
@@ -116,10 +125,23 @@ const RAW=[
 const DATA=RAW.map(s=>{const i=s.indexOf('|'),t=s.slice(0,i),links={};
   s.slice(i+1).split(/,(?=[^,]+:\d+(?:,|$))/).forEach(p=>{const j=p.lastIndexOf(':');links[p.slice(0,j)]=+p.slice(j+1)});
   return{t,links}});
-const ROUNDS=5,$=id=>document.getElementById(id);
-let order,r,total,hist,pick;
 
-let tab='daily',rng=Math.random;
+const ROUNDS=5,$=id=>document.getElementById(id);
+const PEN=5,MAXH=5,FLAWLESS=10,MAXOVL=0.15;
+const LOOT={Legendary:100,Epic:75,Rare:50,Uncommon:25,Common:10};
+const EMO={Legendary:'🟨',Epic:'🟪',Rare:'🟦',Uncommon:'🟩',Common:'⬜'};
+const TIERS=['Legendary','Epic','Rare','Uncommon','Common'];
+const RANKS=[[450,'Archmage','The dungeon bows to you.'],[350,'Rogue','Quick hands, quicker eyes.'],[250,'Delver','A steady hand in the dark.'],[150,'Squire','You found a few coins.'],[0,'Peasant','You stuck to the well-lit halls.']];
+const SKIP_SEC=/^(see also|references|notes|footnotes|external links|further reading|bibliography|citations|sources)$/i;
+
+let order=[],r=0,total=0,hist=[],pick=null,used={},missed=new Set();
+let tab='daily',mode='all',rng=Math.random,INDEX=null,EVER=new Set(),demo=false,runId=0;
+
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const baseName=n=>n.replace(/\s*\([^)]*\)\s*$/,'');
+const fmt=n=>n===0?'<10':n.toLocaleString();
+const tcol=t=>'<b style="color:var(--t-'+t+')">'+t+'</b>';
 const today=()=>new Date().toISOString().slice(0,10);
 function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;
   return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -128,23 +150,12 @@ const loadDaily=()=>{try{return JSON.parse(localStorage.getItem(dk()))}catch(e){
 const saveDaily=v=>{try{localStorage.setItem(dk(),JSON.stringify(v))}catch(e){}};
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function show(id){['play','rev','end','load'].forEach(x=>$(x).classList.toggle('hide',x!==id))}
-function fmt(n){return n===0?'<10':n.toLocaleString()}
-// Percentile score: share of the page's other links with strictly fewer clicks. Under-10 links score 0.
-function scoreOf(links,name){const v=Object.values(links),c=links[name];return Math.round(100*v.filter(x=>x<c).length/(v.length-1))}
+function say(text,kind){const m=$('msg');m.textContent=text;m.className='msg'+(kind?' '+kind:'')}
+function trail(){$('trail').innerHTML=Array.from({length:ROUNDS},(_,i)=>hist[i]?'<b class="done" style="background:var(--t-'+hist[i].tier+')"></b>':'<b'+(i===r?' class="now"':'')+'></b>').join('')}
 
-let INDEX=null,mode='all',demo=false;
-async function getJSON(u){const x=await fetch(u);if(!x.ok)throw new Error(u+' '+x.status);return x.json()}
-// Plain-text aliases for titles like "Mercury (planet)": typing "Mercury" counts as that link.
-// If a real link already has the plain name, it wins. If several share it, the most-clicked one is used.
-const PEN=5,MAXH=5;let missed=new Set();
-const baseName=n=>n.replace(/\s*\([^)]*\)\s*$/,'');
-const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-// Clue ladder: each new miss unlocks the next clue. Clue text comes live from Wikipedia (CC BY-SA 4.0).
-const SKIP_SEC=/^(see also|references|notes|footnotes|external links|further reading|bibliography|citations|sources)$/i;
-const LOOT={Legendary:100,Epic:75,Rare:50,Uncommon:25,Common:10},FLAWLESS=10,EMO={Legendary:'🟨',Epic:'🟪',Rare:'🟦',Uncommon:'🟩',Common:'⬜'};
-// Legendary = every link under 10 clicks. The clicked links are ranked rarest to most popular and split
-// Epic:Rare:Uncommon = 1:2:3 in widths scaled by how many Legendary links the page has (capped so Common keeps 20%+).
-// Links tied on clicks share a tier, judged by the middle of their tie group.
+// Legendary = every passage under 10 clicks. The clicked passages are ranked rarest to most popular and split
+// Epic:Rare:Uncommon = 1:2:3 in widths scaled by how many Legendary passages the page has (capped so Common keeps 20%+).
+// Passages tied on clicks share a tier, judged by the middle of their tie group.
 function tiers(o){
   const e=Object.entries(o.links),clicked=e.filter(x=>x[1]>0).sort((a,b)=>a[1]-b[1]),C=clicked.length;
   const L=Math.max(e.length-C,Math.ceil(0.05*e.length)),S=Math.min(6*L,0.8*C),c1=S/6,c2=c1+S/3,c3=c2+S/2;
@@ -153,13 +164,58 @@ function tiers(o){
     const mid=(i+j-1)/2,t=mid<c1?'Epic':mid<c2?'Rare':mid<c3?'Uncommon':'Common';
     for(let k=i;k<j;k++)o.tier[clicked[k][0]]=t;i=j}
 }
+// One-time setup per chamber: remove skeleton keys, then build the accepted aliases.
+// Skeleton keys are links on too many pages to count (listed in data/evergreen.json).
+// Aliases: plain names for "Mercury (planet)", and redirect names the page links through ("USA" -> "United States").
+// A real link always wins over an alias; if several parenthesized titles share a plain name, the most-clicked one is used.
+function build(o){
+  if(o.ready)return;
+  o.banned={};
+  Object.keys(o.links).forEach(n=>{const k=norm(n);if(EVER.has(k)){o.banned[k]=n;delete o.links[n]}});
+  const names=Object.keys(o.links),taken=new Set(names.map(norm)),al={};
+  names.forEach(n=>{const b=baseName(n);if(b===n)return;const k=norm(b);
+    if(!k||taken.has(k))return;if(!al[k]||o.links[n]>o.links[al[k]])al[k]=n});
+  Object.entries(o.redir||{}).forEach(([f,t])=>{const k=norm(f);if(!k||taken.has(k)||al[k]||!(t in o.links))return;al[k]=t});
+  o.alias=al;tiers(o);o.ready=true;
+}
+// Clue target: one Uncommon passage (falling back to Rare, Epic, then Common), seeded per day in the Daily Delve.
 function setupHints(o){
   const e=Object.entries(o.links);
   const best=['Uncommon','Rare','Epic','Common'].map(t=>e.filter(x=>o.tier[x[0]]===t).map(x=>x[0])).find(a=>a.length)||e.map(x=>x[0]);
   o.ansFull=best[Math.floor(seeded(o.t+(tab==='daily'?today():Math.random()))()*best.length)];o.ans=baseName(o.ansFull);
   o.zero=e.filter(x=>x[1]===0).length;
   o.top=e.slice().sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>baseName(x[0]));
+  o.cdp=null;o.cd=null;
 }
+
+// Diverse chambers: no two share more than MAXOVL of their passages, so one answer can't carry a whole delve.
+const names_=o=>o._n||(o._n=new Set(Object.keys(o.links)));
+function overlap(a,b){const A=names_(a),B=names_(b),[s,l]=A.size<B.size?[A,B]:[B,A];let c=0;s.forEach(x=>{if(l.has(x))c++});return s.size?c/s.size:0}
+const worst=(arr,o)=>arr.reduce((m,y)=>Math.max(m,overlap(y,o)),0);
+async function getJSON(u){const x=await fetch(u);if(!x.ok)throw new Error(u+' '+x.status);return x.json()}
+const CACHE=new Map();
+async function fetchPage(e){
+  if(CACHE.has(e.id))return CACHE.get(e.id);
+  const d=await getJSON('data/pages/'+e.id+'.json');
+  const o={id:e.id,t:e.t,links:d.links,redir:d.alias||{}};build(o);CACHE.set(e.id,o);return o;
+}
+async function pickChambers(pool){
+  const out=[],spare=[];
+  for(let i=0;i<pool.length&&out.length<ROUNDS&&i<40;i+=10){
+    const res=await Promise.allSettled(pool.slice(i,i+10).map(fetchPage));
+    for(const x of res){
+      if(out.length>=ROUNDS)break;
+      if(x.status!=='fulfilled')continue;
+      const o=x.value;if(Object.keys(o.links).length<12)continue;
+      (out.every(y=>overlap(y,o)<MAXOVL)?out:spare).push(o);
+    }
+  }
+  while(out.length<ROUNDS&&spare.length){spare.sort((a,b)=>worst(out,a)-worst(out,b));out.push(spare.shift())}
+  if(!out.length)throw new Error('no chambers');
+  out.forEach(setupHints);return out;
+}
+
+// Clues: each new trap lights a torch and unlocks the next one. Text comes live from Wikipedia (CC BY-SA 4.0).
 const wj=async u=>{const x=await fetch(u);if(!x.ok)throw 0;return x.json()};
 function ensureCtx(o){
   if(o.cdp)return;
@@ -176,33 +232,36 @@ function renderHints(){
   const o=order[r],m=missed.size,h=$('hints'),cd=o.cd;
   if(!m){h.classList.add('hide');return}
   const a=o.ans,w=a.split(/\s+/).length,L=[
-    cd?(cd.sections&&cd.sections.length?'The article’s main sections: '+cd.sections.map(esc).join(', ')+'.':'The section list couldn’t be loaded.'):'Loading the page outline…',
-    cd?(cd.extract?'In brief: '+esc(trim(cd.extract)):'The page summary couldn’t be loaded.'):'Loading the page summary…',
-    'Too popular, so skip these: '+o.top.map(esc).join(', ')+'.',
-    cd?(cd.desc?'One link on this page is described as “'+esc(cd.desc)+'”.':'One link on this page starts with “'+esc(a[0])+'”.'):'Loading a clue…',
-    'That link starts with “'+esc(a[0])+'” and has '+w+' word'+(w>1?'s':'')+' and '+a.replace(/\s/g,'').length+' letters.'];
-  const src=m>=1?'<div style="font-size:12px;opacity:.75">Clue text from Wikipedia (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</div>':'';
-  h.innerHTML='<b>Misses: '+m+' (−'+m*PEN+' loot)</b>'+L.slice(0,Math.min(m,MAXH)).map(x=>'<div>'+x+'</div>').join('')+src;
+    ['🗺️ Map fragment',cd?(cd.sections&&cd.sections.length?'The tome’s main chapters: '+cd.sections.map(esc).join(', ')+'.':'The map is too smudged to read.'):'Unrolling the map…'],
+    ['📜 Chronicle',cd?(cd.extract?esc(trim(cd.extract)):'The chronicle crumbled to dust.'):'Deciphering the chronicle…'],
+    ['👣 Well-trodden halls','Everyone takes these, so skip: '+o.top.map(esc).join(', ')+'.'],
+    ['👂 Whisper',cd?(cd.desc?'A voice whispers of a passage described as “'+esc(cd.desc)+'”.':'A voice whispers of a passage beginning with “'+esc(a[0])+'”.'):'Listening at the walls…'],
+    ['🔣 Runes','Carved above one door: it begins with “'+esc(a[0])+'” and runs '+w+' word'+(w>1?'s':'')+', '+a.replace(/\s/g,'').length+' letters.']];
+  const n=Math.min(m,MAXH);
+  h.innerHTML='<b>'+'🕯️'.repeat(n)+' '+m+' trap'+(m>1?'s':'')+' sprung (−'+m*PEN+' loot)</b>'
+    +L.slice(0,n).map(x=>'<div class="clue"><b>'+x[0]+'.</b> '+x[1]+'</div>').join('')
+    +'<div class="src">Lore from Wikipedia (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</div>';
   h.classList.remove('hide');
 }
-function prep(o){
-  const names=Object.keys(o.links),taken=new Set(names.map(norm)),al={};
-  names.forEach(n=>{const b=n.replace(/\s*\([^)]*\)\s*$/,'');if(b===n)return;const k=norm(b);
-    if(!k||taken.has(k))return;if(!al[k]||o.links[n]>o.links[al[k]])al[k]=n});
-  o.alias=al;tiers(o);setupHints(o);
-}
-async function load(i){const o=order[i];if(o&&!o.links){o.links=(await getJSON('data/pages/'+o.id+'.json')).links;prep(o)}}
+
 async function start(){
-  r=0;total=0;hist=[];show('load');$('lm').textContent='Loading…';
+  const id=++runId;
+  r=0;total=0;hist=[];used={};missed=new Set();show('load');$('lm').textContent='Lighting the torches…';trail();
   rng=tab==='daily'?seeded('linkless'+today()):Math.random;
   const sv=tab==='daily'&&loadDaily();if(sv){total=sv.total;hist=sv.hist;finish(true);return}
   try{
-    if(!demo&&!INDEX)INDEX=await getJSON('data/index.json');
     if(demo)throw 0;
-    order=shuffle(tab==='daily'?INDEX.slice().sort((a,b)=>a.id<b.id?-1:1):INDEX.filter(e=>mode==='all'||e.tier===mode)).slice(0,ROUNDS).map(e=>({id:e.id,t:e.t}));
-    await load(0);
+    if(!INDEX){INDEX=await getJSON('data/index.json');try{EVER=new Set((await getJSON('data/evergreen.json')).map(norm))}catch(e){EVER=new Set()}}
+    let pool=tab==='daily'?INDEX.slice().sort((a,b)=>a.id<b.id?-1:1):INDEX.filter(e=>mode==='all'||e.tier===mode);
+    if(!pool.length)pool=INDEX;
+    const got=await pickChambers(shuffle(pool));
+    if(id!==runId)return;
+    order=got;
   }catch(err){
-    demo=true;$('dn').classList.remove('hide');order=shuffle(DATA).slice(0,ROUNDS).map(d=>{const o={t:d.t,links:d.links};prep(o);return o});
+    if(id!==runId)return;
+    if(INDEX){$('lm').textContent='The torches guttered out. Check your connection and reload.';return}
+    demo=true;$('dn').classList.remove('hide');
+    order=shuffle(DATA).slice(0,ROUNDS).map(d=>{const o={t:d.t,links:Object.assign({},d.links),redir:{}};build(o);setupHints(o);return o});
   }
   round();
 }
@@ -211,71 +270,90 @@ document.querySelectorAll('#diff button').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
   $('diff').classList.toggle('hide',tab==='daily');start()});
+
 function round(){
   const p=order[r];pick=null;missed=new Set();
-  const nl=Object.keys(p.links).length;
-  $('st').innerHTML='<b>'+nl+'</b> links on this page · <b>'+p.zero+'</b> rarely clicked (under 10 clicks)';
-  $('rn').textContent='Round '+(r+1)+' of '+ROUNDS;$('tot').textContent='Loot: '+total;
-  $('tl').textContent=p.t;
-  $('in').value='';$('msg').textContent='';$('cf').classList.add('hide');
-  renderHints();show('play');$('in').focus();if(!demo&&r+1<ROUNDS)load(r+1).catch(()=>{});
+  $('st').innerHTML='<b>'+Object.keys(p.links).length+'</b> passages · <b>'+p.zero+'</b> secret (under 10 clicks)';
+  $('rn').textContent='Chamber '+(r+1)+' of '+ROUNDS;$('tot').textContent='Loot: '+total;
+  $('tl').textContent=p.t;say('');$('in').value='';$('cf').classList.add('hide');
+  trail();renderHints();show('play');$('in').focus();
 }
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++)d[i]=[i];for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
-// Exact match (ignoring case, accents, punctuation) locks in; a near miss offers a confirmation; anything else is rejected.
+// Exact match (ignoring case, accents, punctuation) or a known alias locks in; a near miss offers a confirmation;
+// a skeleton key is turned away for free; anything else springs a trap.
 function submit(){
   const raw=$('in').value.trim();if(!raw)return;
   const o=order[r],q=norm(raw),names=Object.keys(o.links);
+  if(o.banned[q]){$('cf').classList.add('hide');say('🗝️ “'+raw+'” is a skeleton key: it fits nearly every chamber, so it opens nothing special here. No trap sprung. Try another passage.','key');return}
   const ex=names.find(n=>norm(n)===q)||o.alias[q];if(ex){lock(ex);return}
   let best=null,bd=99;
   names.map(n=>[norm(n),n]).concat(Object.entries(o.alias)).forEach(([k,t])=>{const d=lev(q,k);if(d<bd){bd=d;best=t}});
   if(best&&q.length>=3&&bd<=Math.max(1,Math.floor(q.length/4))){offer(best);return}
   $('cf').classList.add('hide');
   const fresh=!missed.has(q);missed.add(q);ensureCtx(o);renderHints();
-  $('msg').textContent='“'+raw+'” isn’t a link on this page. Try another.'+(fresh?' (−'+PEN+' loot'+(missed.size<=MAXH?', new hint unlocked':'')+')':' (already counted)');
+  say('🪤 A trap! “'+raw+'” is not a passage out of this chamber.'+(fresh?' −'+PEN+' loot'+(missed.size<=MAXH?', and a torch flares to light a clue.':'.'):' (already sprung)'),'trap');
 }
 function offer(n){
-  const c=$('cf');c.innerHTML='';$('msg').textContent='';
+  const c=$('cf');c.innerHTML='';say('');
   const t=document.createElement('span');t.textContent='Did you mean “'+n+'”?';
   const y=document.createElement('button');y.textContent='Yes, that’s it';y.onclick=()=>lock(n);
   const no=document.createElement('button');no.textContent='No';no.onclick=()=>{c.classList.add('hide');$('in').focus()};
   c.append(t,y,no);c.classList.remove('hide');
 }
+// Score screen: lore about the page, plus an example and the size of each loot tier.
+function revealInfo(p,pick){
+  const e=Object.entries(p.links),n=e.length,c=p.links[pick];
+  const rare=e.filter(x=>x[1]===0).length,top=e.reduce((a,b)=>b[1]>a[1]?b:a);
+  const cl=e.map(x=>x[1]).filter(v=>v>0).sort((a,b)=>a-b),med=cl.length?cl[Math.floor(cl.length/2)]:0;
+  const less=Math.round(100*e.filter(x=>x[1]>c).length/n),keys=Object.keys(p.banned).length;
+  const F=['<b>'+rare+'</b> of <b>'+n+'</b> passages ('+Math.round(100*rare/n)+'%) had fewer than 10 clicks.',
+    'The best-trodden passage, <b>'+esc(top[0])+'</b>, saw <b>'+top[1].toLocaleString()+'</b> clicks'+(med&&top[1]>=2*med?', about '+Math.round(top[1]/med).toLocaleString()+'× the typical clicked passage.':'.'),
+    less?'Your find was walked less than <b>'+less+'%</b> of this chamber’s passages.':'Your find was the best-trodden passage in this chamber.'];
+  if(keys)F.push('🗝️ <b>'+keys+'</b> skeleton key'+(keys>1?'s':'')+' here fit nearly every chamber, so they were left out of the loot.');
+  $('ff').innerHTML=F.map(x=>'<div>• '+x+'</div>').join('');
+  const by={};e.forEach(([k])=>{(by[p.tier[k]]=by[p.tier[k]]||[]).push(k)});
+  $('ls').innerHTML=TIERS.filter(t=>by[t]).map(t=>{
+    const m=by[t],pool=m.filter(x=>x!==pick),ex=pool.length?pool[Math.floor(Math.random()*pool.length)]:pick;
+    return '<div class="row'+(t===p.tier[pick]?' me':'')+'"><span>'+tcol(t)+' · '+LOOT[t]+' loot · '+m.length+' passage'+(m.length>1?'s':'')+'</span><span>'+(ex===pick?'your find':'e.g. '+esc(ex)+' ('+esc(fmt(p.links[ex]))+')')+'</span></div>'}).join('');
+}
+// Echo: looting the same link again in one delve pays half, then nothing, and earns no untouched bonus.
 function lock(n){
-  $('cf').classList.add('hide');$('msg').textContent='';
-  pick=n;const p=order[r],tier=p.tier[pick],raw=LOOT[tier],pen=Math.min(raw,missed.size*PEN),flaw=missed.size?0:FLAWLESS,s=raw-pen+flaw;
-  total+=s;hist.push({t:p.t,g:pick,s,pen,tier});
-  $('rn2').textContent='Round '+(r+1)+' of '+ROUNDS;$('tot2').textContent='Loot: '+total;$('sc').textContent=s;
+  $('cf').classList.add('hide');say('');
+  pick=n;const p=order[r],tier=p.tier[pick],rep=used[pick]||0,mult=rep===0?1:rep===1?0.5:0;
+  const raw=Math.round(LOOT[tier]*mult),pen=Math.min(raw,missed.size*PEN),flaw=(missed.size||rep)?0:FLAWLESS,s=raw-pen+flaw;
+  used[pick]=rep+1;total+=s;hist.push({t:p.t,g:pick,s,pen,tier,rep});trail();
+  $('rn2').textContent='Chamber '+(r+1)+' of '+ROUNDS;$('tot2').textContent='Loot: '+total;
+  $('sc').textContent=s;$('sc').style.color='var(--t-'+tier+')';
   const c=p.links[pick];
-  $('vd').textContent='“'+pick+'” had '+(c===0?'fewer than 10':c.toLocaleString())+' clicks: a '+tier+' find worth '+raw+'.'+(pen?' −'+pen+' for '+missed.size+' miss'+(missed.size>1?'es':'')+'.':'')+(flaw?' +'+flaw+' flawless bonus.':'');
+  $('vd').innerHTML='<b>“'+esc(pick)+'”</b> had '+(c===0?'fewer than 10':c.toLocaleString())+' clicks: a '+tcol(tier)+' find worth '+LOOT[tier]+'.'
+    +(rep?' You’ve looted it before, so '+(rep===1?'second pickings are worth half.':'it’s picked clean and worth nothing.'):'')
+    +(pen?' −'+pen+' for '+missed.size+' trap'+(missed.size>1?'s':'')+' sprung.':'')
+    +(flaw?' +'+flaw+' untouched bonus (no traps sprung).':'');
   $('wl').href='https://en.wikipedia.org/wiki/'+encodeURIComponent(p.t.replace(/ /g,'_'));
   $('gl').href='https://en.wikipedia.org/wiki/'+encodeURIComponent(pick.replace(/ /g,'_'));
-  const rows=Object.entries(p.links).sort((a,b)=>a[1]-b[1]),max=Math.max(...rows.map(x=>x[1]));
-  $('ls').innerHTML=rows.map(([n,v])=>'<div class="row'+(n===pick?' me':'')+(v===0?' best':'')+'"><i style="width:'+(v/max*100)+'%"></i><span>'+n+' <small>'+p.tier[n]+'</small></span><span>'+fmt(v)+'</span></div>').join('');
-  $('nx').textContent=r+1<ROUNDS?'Next page':'See final score';show('rev');
+  revealInfo(p,pick);
+  $('nx').textContent=r+1<ROUNDS?'Descend':'Claim your rank';show('rev');
 }
+const rank=()=>RANKS.find(x=>total>=x[0]);
 function finish(saved){
-  $('fs').textContent=total;
-  $('fv').textContent=total>=450?'Archmage':total>=350?'Rogue':total>=250?'Delver':total>=150?'Squire':'Peasant';
-  $('hist').innerHTML=hist.map(h=>'<div class="row"><span>'+h.t+' → '+h.g+(h.pen?' (−'+h.pen+')':'')+'</span><span>'+h.s+'</span></div>').join('');
+  const k=rank();
+  $('fs').textContent=total;$('fs').style.color='var(--gold)';
+  $('fv').innerHTML='<b>Rank: '+k[1]+'.</b> '+k[2];
+  $('hist').innerHTML=hist.map(h=>'<div class="row"><span><b>'+esc(h.t)+'</b> → '+esc(h.g)+' '+tcol(h.tier)+(h.rep?' (looted before)':'')+(h.pen?' (−'+h.pen+' traps)':'')+'</span><span>+'+h.s+'</span></div>').join('');
   const d=tab==='daily';$('sh').classList.toggle('hide',!d);$('again').classList.toggle('hide',d);
   if(d&&!saved)saveDaily({total,hist});
-  show('end');
+  trail();show('end');
 }
 $('sh').onclick=async()=>{
-  const mk=hist.map(h=>EMO[h.tier]||'⬜').join('');
-  const txt='Linkless '+today()+'\n'+mk+' '+total+' loot\n'+location.href.split('#')[0];
+  const mk=hist.map(h=>h.rep?'🟫':EMO[h.tier]||'⬜').join('');
+  const txt='Linkless Delve '+today()+'\n'+mk+' '+total+' loot · '+rank()[1]+'\n'+location.href.split('#')[0];
   try{await navigator.clipboard.writeText(txt);$('sh').textContent='Copied!'}catch(e){prompt('Copy your result:',txt)}
   setTimeout(()=>$('sh').textContent='Copy result to share',2000);
 };
-$('in').addEventListener('input',()=>{$('msg').textContent='';$('cf').classList.add('hide')});
+$('in').addEventListener('input',()=>{say('');$('cf').classList.add('hide')});
 $('in').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
 $('go').onclick=submit;
-$('nx').onclick=async()=>{
-  r++;if(r>=ROUNDS){finish();return}
-  try{await load(r)}catch(e){$('lm').textContent='Couldn’t load the next page. Check your connection and reload.';show('load');return}
-  round();
-};
+$('nx').onclick=()=>{r++;if(r>=ROUNDS){finish();return}round()};
 $('again').onclick=start;
 start();
 </script>
