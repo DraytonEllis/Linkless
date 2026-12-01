@@ -2,10 +2,14 @@
 """
 Build game data for the Wikipedia link-guessing game.
 
-For each popular article, produces {"t": title, "links": {linked_title: clicks}} where
+For each popular article, produces {"t": title, "links": {linked_title: clicks}, "alias": {redirect: title}} where
   clicks > 0  -> count from the Wikimedia Clickstream (link-type rows only)
   clicks == 0 -> the link exists on the page but had < 10 clicks (below the Clickstream threshold)
+  alias       -> redirect names the page links through (e.g. "USA" -> "United States"), accepted as guesses
 Links that are not on the page at all are simply absent, so the game can reject them.
+
+It also writes data/evergreen.json: "skeleton keys", links such as film-review sites that sit on many pages
+and are almost never clicked, so they would score as rare answers everywhere. The game refuses them.
 
 Usage:
   python build_data.py clickstream-enwiki-2026-10.tsv.gz \
@@ -14,7 +18,7 @@ Usage:
 
 Requires Python 3.9+, standard library only. Needs internet for the Wikipedia API.
 """
-import argparse, collections, gzip, hashlib, json, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, collections, gzip, hashlib, json, math, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 API = "https://en.wikipedia.org/w/api.php"
@@ -101,20 +105,40 @@ def disambiguation_pages(ua, titles):
 
 
 def page_links(ua, title):
-    """All main-namespace links on the page, with redirects resolved to final titles."""
-    links, params = set(), dict(action="query", generator="links", titles=title,
-                                gplnamespace=0, gpllimit="max", redirects=1)
+    """Main-namespace links on the page, redirects resolved to final titles.
+    Returns (links, aliases) where aliases maps a redirect name the page links through to its final title."""
+    links, redirs, params = set(), {}, dict(action="query", generator="links", titles=title,
+                                            gplnamespace=0, gpllimit="max", redirects=1)
     while True:
         d = api(ua, **params)
-        for p in d.get("query", {}).get("pages", []):
+        q = d.get("query", {})
+        for p in q.get("pages", []):
             if not p.get("missing"):
                 links.add(p["title"])
+        for rd in q.get("redirects", []):
+            redirs[rd["from"]] = rd["to"]
         if "continue" in d:
             params.update(d["continue"])
         else:
             break
     links.discard(title)
-    return links
+    aliases = {f: t for f, t in redirs.items()
+               if t in links and f not in links and f != t and f.lower() != t.lower()}
+    return links, aliases
+
+
+def find_evergreen(pages, min_share, rare_share):
+    """Skeleton keys: links on many pages that are under 10 clicks on most of them."""
+    min_pages = max(5, math.ceil(min_share * len(pages)))
+    seen, rare = collections.Counter(), collections.Counter()
+    for links in pages.values():
+        for l, v in links.items():
+            seen[l] += 1
+            if v == 0:
+                rare[l] += 1
+    flagged = [l for l, c in seen.items() if c >= min_pages and rare[l] / c >= rare_share]
+    flagged.sort(key=lambda l: -seen[l])
+    return flagged, seen, rare, min_pages
 
 
 def main():
@@ -126,6 +150,10 @@ def main():
     ap.add_argument("--candidates", type=int, default=6000, help="top pages to consider")
     ap.add_argument("--min-links", type=int, default=25, help="min links on the page")
     ap.add_argument("--min-clicked", type=int, default=15, help="min links with >= 10 clicks")
+    ap.add_argument("--evergreen-min-share", type=float, default=0.01,
+                    help="a link must be on at least this share of pages (min 5) to count as a skeleton key")
+    ap.add_argument("--evergreen-rare-share", type=float, default=0.6,
+                    help="...and be under 10 clicks on at least this share of the pages it is on")
     ap.add_argument("--allow-list", help="optional text file of titles, one per line (e.g. Vital Articles)")
     a = ap.parse_args()
     if not re.search(r"@|https?://", a.user_agent):
@@ -145,9 +173,9 @@ def main():
     print("Checking for disambiguation pages...")
     bad = disambiguation_pages(a.user_agent, cands)
 
-    index = []
+    built, pages = [], {}
     for t in cands:
-        if len(index) >= a.limit:
+        if len(built) >= a.limit:
             break
         title = t.replace("_", " ")
         if title in bad:
@@ -157,15 +185,32 @@ def main():
         if f.exists():  # resume support
             links = json.load(open(f, encoding="utf-8"))["links"]
         else:
-            on_page = page_links(a.user_agent, title)
+            on_page, aliases = page_links(a.user_agent, title)
             links = {l: counts[t].get(l, 0) for l in on_page}
             if len(links) < a.min_links or sum(1 for v in links.values() if v > 0) < a.min_clicked:
                 print("  skip %s (%d links)" % (title, len(links)))
                 continue
-            json.dump({"t": title, "links": links}, open(f, "w", encoding="utf-8"), ensure_ascii=False)
-        index.append({"id": pid, "t": title, "pop": totals[t], "links": len(links),
-                      "hidden": sum(1 for v in links.values() if v == 0)})
-        print("  ok %s (%d links, %d under 10 clicks) [%d/%d]" % (title, len(links), index[-1]["hidden"], len(index), a.limit))
+            json.dump({"t": title, "links": links, "alias": aliases},
+                      open(f, "w", encoding="utf-8"), ensure_ascii=False)
+        built.append({"id": pid, "t": title, "pop": totals[t], "links": links})
+        pages[title] = links
+        print("  ok %s (%d links) [%d/%d]" % (title, len(links), len(built), a.limit))
+
+    ever, seen, rare, min_pages = find_evergreen(pages, a.evergreen_min_share, a.evergreen_rare_share)
+    evset = set(ever)
+    print("Skeleton keys (on %d+ pages, under 10 clicks on most): %d" % (min_pages, len(ever)))
+    for l in ever[:40]:
+        print("  %s: on %d pages, under 10 clicks on %d" % (l, seen[l], rare[l]))
+    json.dump(ever, open(out / "evergreen.json", "w", encoding="utf-8"), ensure_ascii=False)
+
+    index = []
+    for b in built:  # judge each page without its skeleton keys, since the game removes them
+        kept = {l: v for l, v in b["links"].items() if l not in evset}
+        clicked = sum(1 for v in kept.values() if v > 0)
+        if len(kept) < a.min_links or clicked < a.min_clicked:
+            print("  drop %s (too few links once skeleton keys are removed)" % b["t"])
+            continue
+        index.append({"id": b["id"], "t": b["t"], "pop": b["pop"], "links": len(kept), "hidden": len(kept) - clicked})
 
     index.sort(key=lambda x: -x["pop"])
     for i, e in enumerate(index):  # top third by popularity = easy
