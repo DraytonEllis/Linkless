@@ -18,7 +18,8 @@ h1{font-size:28px;margin:8px 0 2px;letter-spacing:-.5px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px}
 .meta{display:flex;justify-content:space-between;font:13px system-ui,sans-serif;color:var(--mute)}
 .title{font-size:34px;margin:10px 0 4px;line-height:1.15}
-.title a{color:var(--ink);text-decoration:none;border-bottom:2px solid var(--acc)}
+.title a{color:var(--ink);text-decoration:none}
+.verdict a{color:var(--acc)}
 .hint{font:14px system-ui,sans-serif;color:var(--mute);margin:0 0 14px}
 .wrap{position:relative}
 input{width:100%;padding:13px 14px;font:17px system-ui,sans-serif;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
@@ -58,9 +59,10 @@ footer a{color:var(--acc)}
 <body>
 <main>
 <h1>Linkless</h1>
-<p class="sub">Guess a link on the Wikipedia page that readers almost never click. Lower score wins.</p>
+<p class="sub">Guess a link on the Wikipedia page that readers almost never click. Higher loot wins.</p>
 
-<div class="modes"><button data-m="easy">Easy</button><button data-m="all" class="on">Mixed</button><button data-m="hard">Hard</button></div>
+<div class="modes" id="tabs"><button data-t="daily" class="on">Daily 5</button><button data-t="practice">Practice</button></div>
+<div class="modes hide" id="diff"><button data-m="easy">Easy</button><button data-m="all" class="on">Mixed</button><button data-m="hard">Hard</button></div>
 
 <div id="load" class="card hide"><span id="lm">Loading…</span></div>
 
@@ -68,7 +70,7 @@ footer a{color:var(--acc)}
   <div class="meta"><span id="rn"></span><span id="tot"></span></div>
   <div class="title"><a id="tl" target="_blank" rel="noopener"></a></div>
   <div class="stats" id="st"></div>
-  <p class="hint">Name a link found on this page. Hidden ones in templates and navboxes count. Each wrong guess adds 5 points but unlocks a hint.</p>
+  <p class="hint">Name a link found on this page. Hidden ones in templates and navboxes count. Each wrong guess costs 5 loot but unlocks a hint.</p>
   <div class="wrap">
     <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a link from this page…">
   </div>
@@ -80,17 +82,19 @@ footer a{color:var(--acc)}
 
 <div id="rev" class="card hide">
   <div class="meta"><span id="rn2"></span><span id="tot2"></span></div>
-  <div class="score"><span id="sc"></span> <small>/ 100</small></div>
+  <div class="score"><span id="sc"></span> <small>loot</small></div>
   <div class="verdict" id="vd"></div>
+  <div class="verdict"><a id="wl" target="_blank" rel="noopener">Read the article</a> · <a id="gl" target="_blank" rel="noopener">Read about your guess</a></div>
   <div class="list" id="ls"></div>
   <button class="main" id="nx">Next page</button>
 </div>
 
 <div id="end" class="card hide">
   <div class="meta"><span>Game over</span></div>
-  <div class="score"><span id="fs"></span> <small>total (lower is better)</small></div>
+  <div class="score"><span id="fs"></span> <small>loot</small></div>
   <div class="verdict" id="fv"></div>
   <div class="list" id="hist"></div>
+  <button class="main" id="sh">Copy result to share</button>
   <button class="main" id="again">Play again</button>
 </div>
 
@@ -115,7 +119,14 @@ const DATA=RAW.map(s=>{const i=s.indexOf('|'),t=s.slice(0,i),links={};
 const ROUNDS=5,$=id=>document.getElementById(id);
 let order,r,total,hist,pick;
 
-function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let tab='daily',rng=Math.random;
+const today=()=>new Date().toISOString().slice(0,10);
+function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;
+  return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const dk=()=>'linkless:daily2:'+today();
+const loadDaily=()=>{try{return JSON.parse(localStorage.getItem(dk()))}catch(e){return null}};
+const saveDaily=v=>{try{localStorage.setItem(dk(),JSON.stringify(v))}catch(e){}};
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function show(id){['play','rev','end','load'].forEach(x=>$(x).classList.toggle('hide',x!==id))}
 function fmt(n){return n===0?'<10':n.toLocaleString()}
 // Percentile score: share of the page's other links with strictly fewer clicks. Under-10 links score 0.
@@ -130,10 +141,22 @@ const baseName=n=>n.replace(/\s*\([^)]*\)\s*$/,'');
 const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 // Clue ladder: each new miss unlocks the next clue. Clue text comes live from Wikipedia (CC BY-SA 4.0).
 const SKIP_SEC=/^(see also|references|notes|footnotes|external links|further reading|bibliography|citations|sources)$/i;
+const LOOT={Legendary:100,Epic:75,Rare:50,Uncommon:25,Common:10},FLAWLESS=10,EMO={Legendary:'🟨',Epic:'🟪',Rare:'🟦',Uncommon:'🟩',Common:'⬜'};
+// Legendary = every link under 10 clicks. The clicked links are ranked rarest to most popular and split
+// Epic:Rare:Uncommon = 1:2:3 in widths scaled by how many Legendary links the page has (capped so Common keeps 20%+).
+// Links tied on clicks share a tier, judged by the middle of their tie group.
+function tiers(o){
+  const e=Object.entries(o.links),clicked=e.filter(x=>x[1]>0).sort((a,b)=>a[1]-b[1]),C=clicked.length;
+  const L=Math.max(e.length-C,Math.ceil(0.05*e.length)),S=Math.min(6*L,0.8*C),c1=S/6,c2=c1+S/3,c3=c2+S/2;
+  o.tier={};e.forEach(x=>{if(x[1]===0)o.tier[x[0]]='Legendary'});
+  for(let i=0;i<C;){let j=i;while(j<C&&clicked[j][1]===clicked[i][1])j++;
+    const mid=(i+j-1)/2,t=mid<c1?'Epic':mid<c2?'Rare':mid<c3?'Uncommon':'Common';
+    for(let k=i;k<j;k++)o.tier[clicked[k][0]]=t;i=j}
+}
 function setupHints(o){
-  const e=Object.entries(o.links),min=Math.min(...e.map(x=>x[1]));
-  const best=e.filter(x=>x[1]===min).map(x=>x[0]);
-  o.ansFull=best[Math.floor(Math.random()*best.length)];o.ans=baseName(o.ansFull);
+  const e=Object.entries(o.links);
+  const best=['Uncommon','Rare','Epic','Common'].map(t=>e.filter(x=>o.tier[x[0]]===t).map(x=>x[0])).find(a=>a.length)||e.map(x=>x[0]);
+  o.ansFull=best[Math.floor(seeded(o.t+(tab==='daily'?today():Math.random()))()*best.length)];o.ans=baseName(o.ansFull);
   o.zero=e.filter(x=>x[1]===0).length;
   o.top=e.slice().sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>baseName(x[0]));
 }
@@ -156,39 +179,44 @@ function renderHints(){
     cd?(cd.sections&&cd.sections.length?'The article’s main sections: '+cd.sections.map(esc).join(', ')+'.':'The section list couldn’t be loaded.'):'Loading the page outline…',
     cd?(cd.extract?'In brief: '+esc(trim(cd.extract)):'The page summary couldn’t be loaded.'):'Loading the page summary…',
     'Too popular, so skip these: '+o.top.map(esc).join(', ')+'.',
-    cd?(cd.desc?'One of the best answers is described as “'+esc(cd.desc)+'”.':'One of the best answers starts with “'+esc(a[0])+'”.'):'Loading a clue…',
-    'That answer starts with “'+esc(a[0])+'” and has '+w+' word'+(w>1?'s':'')+' and '+a.replace(/\s/g,'').length+' letters.'];
-  const src=m>=1?'<div style="font-size:12px;opacity:.75">Clue text from <a href="https://en.wikipedia.org/wiki/'+encodeURIComponent(o.t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA 4.0).</div>':'';
-  h.innerHTML='<b>Misses: '+m+' (+'+m*PEN+' points)</b>'+L.slice(0,Math.min(m,MAXH)).map(x=>'<div>'+x+'</div>').join('')+src;
+    cd?(cd.desc?'One link on this page is described as “'+esc(cd.desc)+'”.':'One link on this page starts with “'+esc(a[0])+'”.'):'Loading a clue…',
+    'That link starts with “'+esc(a[0])+'” and has '+w+' word'+(w>1?'s':'')+' and '+a.replace(/\s/g,'').length+' letters.'];
+  const src=m>=1?'<div style="font-size:12px;opacity:.75">Clue text from Wikipedia (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</div>':'';
+  h.innerHTML='<b>Misses: '+m+' (−'+m*PEN+' loot)</b>'+L.slice(0,Math.min(m,MAXH)).map(x=>'<div>'+x+'</div>').join('')+src;
   h.classList.remove('hide');
 }
 function prep(o){
   const names=Object.keys(o.links),taken=new Set(names.map(norm)),al={};
   names.forEach(n=>{const b=n.replace(/\s*\([^)]*\)\s*$/,'');if(b===n)return;const k=norm(b);
     if(!k||taken.has(k))return;if(!al[k]||o.links[n]>o.links[al[k]])al[k]=n});
-  o.alias=al;setupHints(o);
+  o.alias=al;tiers(o);setupHints(o);
 }
 async function load(i){const o=order[i];if(o&&!o.links){o.links=(await getJSON('data/pages/'+o.id+'.json')).links;prep(o)}}
 async function start(){
   r=0;total=0;hist=[];show('load');$('lm').textContent='Loading…';
+  rng=tab==='daily'?seeded('linkless'+today()):Math.random;
+  const sv=tab==='daily'&&loadDaily();if(sv){total=sv.total;hist=sv.hist;finish(true);return}
   try{
     if(!demo&&!INDEX)INDEX=await getJSON('data/index.json');
     if(demo)throw 0;
-    order=shuffle(INDEX.filter(e=>mode==='all'||e.tier===mode)).slice(0,ROUNDS).map(e=>({id:e.id,t:e.t}));
+    order=shuffle(tab==='daily'?INDEX.slice().sort((a,b)=>a.id<b.id?-1:1):INDEX.filter(e=>mode==='all'||e.tier===mode)).slice(0,ROUNDS).map(e=>({id:e.id,t:e.t}));
     await load(0);
   }catch(err){
     demo=true;$('dn').classList.remove('hide');order=shuffle(DATA).slice(0,ROUNDS).map(d=>{const o={t:d.t,links:d.links};prep(o);return o});
   }
   round();
 }
-document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{
-  mode=b.dataset.m;document.querySelectorAll('.modes button').forEach(x=>x.classList.toggle('on',x===b));start()});
+document.querySelectorAll('#diff button').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.m;document.querySelectorAll('#diff button').forEach(x=>x.classList.toggle('on',x===b));start()});
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $('diff').classList.toggle('hide',tab==='daily');start()});
 function round(){
   const p=order[r];pick=null;missed=new Set();
   const nl=Object.keys(p.links).length;
   $('st').innerHTML='<b>'+nl+'</b> links on this page · <b>'+p.zero+'</b> rarely clicked (under 10 clicks)';
-  $('rn').textContent='Round '+(r+1)+' of '+ROUNDS;$('tot').textContent='Total: '+total;
-  $('tl').textContent=p.t;$('tl').href='https://en.wikipedia.org/wiki/'+encodeURIComponent(p.t.replace(/ /g,'_'));
+  $('rn').textContent='Round '+(r+1)+' of '+ROUNDS;$('tot').textContent='Loot: '+total;
+  $('tl').textContent=p.t;
   $('in').value='';$('msg').textContent='';$('cf').classList.add('hide');
   renderHints();show('play');$('in').focus();if(!demo&&r+1<ROUNDS)load(r+1).catch(()=>{});
 }
@@ -204,7 +232,7 @@ function submit(){
   if(best&&q.length>=3&&bd<=Math.max(1,Math.floor(q.length/4))){offer(best);return}
   $('cf').classList.add('hide');
   const fresh=!missed.has(q);missed.add(q);ensureCtx(o);renderHints();
-  $('msg').textContent='“'+raw+'” isn’t a link on this page. Try another.'+(fresh?' (+'+PEN+' points'+(missed.size<=MAXH?', new hint unlocked':'')+')':' (already counted)');
+  $('msg').textContent='“'+raw+'” isn’t a link on this page. Try another.'+(fresh?' (−'+PEN+' loot'+(missed.size<=MAXH?', new hint unlocked':'')+')':' (already counted)');
 }
 function offer(n){
   const c=$('cf');c.innerHTML='';$('msg').textContent='';
@@ -215,19 +243,31 @@ function offer(n){
 }
 function lock(n){
   $('cf').classList.add('hide');$('msg').textContent='';
-  pick=n;const p=order[r],base=scoreOf(p.links,pick),pen=missed.size*PEN,s=Math.min(100,base+pen);total+=s;hist.push({t:p.t,g:pick,s,pen});
-  $('rn2').textContent='Round '+(r+1)+' of '+ROUNDS;$('tot2').textContent='Total: '+total;$('sc').textContent=s;
+  pick=n;const p=order[r],tier=p.tier[pick],raw=LOOT[tier],pen=Math.min(raw,missed.size*PEN),flaw=missed.size?0:FLAWLESS,s=raw-pen+flaw;
+  total+=s;hist.push({t:p.t,g:pick,s,pen,tier});
+  $('rn2').textContent='Round '+(r+1)+' of '+ROUNDS;$('tot2').textContent='Loot: '+total;$('sc').textContent=s;
   const c=p.links[pick];
-  $('vd').textContent='“'+pick+'” had '+(c===0?'fewer than 10':c.toLocaleString())+' clicks. '+(base===0?'A perfect answer!':base<25?'Nicely obscure.':base<60?'Middle of the pack.':'Too popular.')+(pen?' Score '+base+' + '+pen+' for '+missed.size+' miss'+(missed.size>1?'es':'')+'.':'');
+  $('vd').textContent='“'+pick+'” had '+(c===0?'fewer than 10':c.toLocaleString())+' clicks: a '+tier+' find worth '+raw+'.'+(pen?' −'+pen+' for '+missed.size+' miss'+(missed.size>1?'es':'')+'.':'')+(flaw?' +'+flaw+' flawless bonus.':'');
+  $('wl').href='https://en.wikipedia.org/wiki/'+encodeURIComponent(p.t.replace(/ /g,'_'));
+  $('gl').href='https://en.wikipedia.org/wiki/'+encodeURIComponent(pick.replace(/ /g,'_'));
   const rows=Object.entries(p.links).sort((a,b)=>a[1]-b[1]),max=Math.max(...rows.map(x=>x[1]));
-  $('ls').innerHTML=rows.map(([n,v])=>'<div class="row'+(n===pick?' me':'')+(v===0?' best':'')+'"><i style="width:'+(v/max*100)+'%"></i><span>'+n+'</span><span>'+fmt(v)+'</span></div>').join('');
+  $('ls').innerHTML=rows.map(([n,v])=>'<div class="row'+(n===pick?' me':'')+(v===0?' best':'')+'"><i style="width:'+(v/max*100)+'%"></i><span>'+n+' <small>'+p.tier[n]+'</small></span><span>'+fmt(v)+'</span></div>').join('');
   $('nx').textContent=r+1<ROUNDS?'Next page':'See final score';show('rev');
 }
-function finish(){
-  $('fs').textContent=total;const avg=total/ROUNDS;
-  $('fv').textContent=avg<10?'Link whisperer.':avg<30?'Solid rabbit-hole explorer.':avg<60?'You know the main roads.':'You stuck to the highways.';
-  $('hist').innerHTML=hist.map(h=>'<div class="row"><span>'+h.t+' → '+h.g+(h.pen?' (+'+h.pen+' misses)':'')+'</span><span>'+h.s+'</span></div>').join('');show('end');
+function finish(saved){
+  $('fs').textContent=total;
+  $('fv').textContent=total>=450?'Archmage':total>=350?'Rogue':total>=250?'Delver':total>=150?'Squire':'Peasant';
+  $('hist').innerHTML=hist.map(h=>'<div class="row"><span>'+h.t+' → '+h.g+(h.pen?' (−'+h.pen+')':'')+'</span><span>'+h.s+'</span></div>').join('');
+  const d=tab==='daily';$('sh').classList.toggle('hide',!d);$('again').classList.toggle('hide',d);
+  if(d&&!saved)saveDaily({total,hist});
+  show('end');
 }
+$('sh').onclick=async()=>{
+  const mk=hist.map(h=>EMO[h.tier]||'⬜').join('');
+  const txt='Linkless '+today()+'\n'+mk+' '+total+' loot\n'+location.href.split('#')[0];
+  try{await navigator.clipboard.writeText(txt);$('sh').textContent='Copied!'}catch(e){prompt('Copy your result:',txt)}
+  setTimeout(()=>$('sh').textContent='Copy result to share',2000);
+};
 $('in').addEventListener('input',()=>{$('msg').textContent='';$('cf').classList.add('hide')});
 $('in').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
 $('go').onclick=submit;
