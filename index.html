@@ -63,7 +63,7 @@ footer a{color:var(--acc)}
 <body>
 <main>
 <h1>Linkless</h1>
-<p class="sub">Every Wikipedia page is a chamber, every link a passage. Name one that adventurers almost never take. The rarer the find, the richer the loot.</p>
+<p class="sub">Each Wikipedia page is a chamber. Name a link on it that almost nobody clicks. The rarer the link, the richer the loot.</p>
 
 <div class="modes" id="tabs"><button data-t="daily" class="on">Daily Delve</button><button data-t="practice">Free Roam</button></div>
 <div class="modes hide" id="diff"><button data-m="easy">Crypt</button><button data-m="all" class="on">Catacombs</button><button data-m="hard">Abyss</button></div>
@@ -76,8 +76,8 @@ footer a{color:var(--acc)}
   <div class="enter">You enter…</div>
   <div class="title" id="tl"></div>
   <div class="stats" id="st"></div>
-  <p class="hint">Name a link that leads out of this chamber. Passages hidden in templates and navboxes count too. Every wrong guess springs a trap and lights a torch for another clue. The first trap is free; each one after costs 5 loot.</p>
-  <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your guess" placeholder="Name a passage…">
+  <p class="hint">Name a link found on this page, including ones tucked into templates and navboxes. A wrong guess springs a trap and lights a torch for another clue. The first trap is free; each one after costs 5 loot.</p>
+  <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your guess" placeholder="Name a link from this page…">
   <div class="msg" id="msg"></div>
   <div class="confirm hide" id="cf"></div>
   <div id="hints" class="hide"></div>
@@ -89,7 +89,7 @@ footer a{color:var(--acc)}
   <div class="enter">Chamber cleared</div>
   <div class="score"><span id="sc"></span> <small>loot</small></div>
   <div class="verdict" id="vd"></div>
-  <div class="verdict"><a id="wl" target="_blank" rel="noopener">📜 Read the chamber’s tome</a> · <a id="gl" target="_blank" rel="noopener">🔍 Inspect your find</a></div>
+  <div class="verdict"><a id="wl" target="_blank" rel="noopener">📜 Read the article</a> · <a id="gl" target="_blank" rel="noopener">🔍 Read about your find</a></div>
   <div class="sect">Chamber lore</div>
   <div class="facts" id="ff"></div>
   <div class="sect">The vault</div>
@@ -104,10 +104,11 @@ footer a{color:var(--acc)}
   <div class="sect">Your haul</div>
   <div class="list" id="hist"></div>
   <button class="main" id="sh">Copy result to share</button>
+  <button class="main" id="rp">Replay today’s delve (won’t count)</button>
   <button class="main" id="again">Delve again</button>
 </div>
 
-<footer><span id="dn" class="hide"><b>Demo mode:</b> couldn’t load the data files, so these are made-up placeholder chambers. </span>Click counts come from the Wikimedia Clickstream. Clue text comes from Wikipedia (CC BY-SA 4.0). &ldquo;&lt;10&rdquo; marks passages that exist on the page but had fewer than 10 clicks that month. Powered by Wikipedia and the Wikimedia Clickstream. Not affiliated with or endorsed by Wikimedia.</footer>
+<footer><span id="dn" class="hide"><b>Demo mode:</b> couldn’t load the data files, so these are made-up placeholder chambers. </span>Click counts come from the Wikimedia Clickstream. Clue text comes from Wikipedia (CC BY-SA 4.0). &ldquo;&lt;10&rdquo; marks links that are on the page but had fewer than 10 clicks that month. Powered by Wikipedia and the Wikimedia Clickstream. Not affiliated with or endorsed by Wikimedia.</footer>
 </main>
 
 <script>
@@ -135,7 +136,7 @@ const RANKS=[[400,'Archmage','The dungeon bows to you.'],[300,'Rogue','Quick han
 const SKIP_SEC=/^(see also|references|notes|footnotes|external links|further reading|bibliography|citations|sources)$/i;
 
 let order=[],r=0,total=0,hist=[],pick=null,used={},missed=new Set();
-let tab='daily',mode='all',rng=Math.random,INDEX=null,EVER=new Set(),demo=false,runId=0;
+let tab='daily',mode='all',rng=Math.random,INDEX=null,EVER=new Set(),demo=false,runId=0,replaying=false;
 
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -153,9 +154,9 @@ function show(id){['play','rev','end','load'].forEach(x=>$(x).classList.toggle('
 function say(text,kind){const m=$('msg');m.textContent=text;m.className='msg'+(kind?' '+kind:'')}
 function trail(){$('trail').innerHTML=Array.from({length:ROUNDS},(_,i)=>hist[i]?'<b class="done" style="background:var(--t-'+hist[i].tier+')"></b>':'<b'+(i===r?' class="now"':'')+'></b>').join('')}
 
-// Legendary = every passage under 10 clicks. The clicked passages are ranked rarest to most popular and split
-// Epic:Rare:Uncommon = 1:2:3 in widths scaled by how many Legendary passages the page has (capped so Common keeps 20%+).
-// Passages tied on clicks share a tier, judged by the middle of their tie group.
+// Legendary = every link under 10 clicks. The clicked links are ranked rarest to most popular and split
+// Epic:Rare:Uncommon = 1:2:3 in widths scaled by how many Legendary links the page has (capped so Common keeps 20%+).
+// Links tied on clicks share a tier, judged by the middle of their tie group.
 function tiers(o){
   const e=Object.entries(o.links),clicked=e.filter(x=>x[1]>0).sort((a,b)=>a[1]-b[1]),C=clicked.length;
   const L=Math.max(e.length-C,Math.ceil(0.05*e.length)),S=Math.min(6*L,0.8*C),c1=S/6,c2=c1+S/3,c3=c2+S/2;
@@ -178,7 +179,7 @@ function build(o){
   Object.entries(o.redir||{}).forEach(([f,t])=>{const k=norm(f);if(!k||taken.has(k)||al[k]||!(t in o.links))return;al[k]=t});
   o.alias=al;tiers(o);o.ready=true;
 }
-// Clue target: one Uncommon passage (falling back to Rare, Epic, then Common), seeded per day in the Daily Delve.
+// Clue target: one Uncommon link (falling back to Rare, Epic, then Common), seeded per day in the Daily Delve.
 function setupHints(o){
   const e=Object.entries(o.links);
   const best=['Uncommon','Rare','Epic','Common'].map(t=>e.filter(x=>o.tier[x[0]]===t).map(x=>x[0])).find(a=>a.length)||e.map(x=>x[0]);
@@ -188,7 +189,7 @@ function setupHints(o){
   o.cdp=null;o.cd=null;
 }
 
-// Diverse chambers: no two share more than MAXOVL of their passages, so one answer can't carry a whole delve.
+// Diverse chambers: no two share more than MAXOVL of their links, so one answer can't carry a whole delve.
 const names_=o=>o._n||(o._n=new Set(Object.keys(o.links)));
 function overlap(a,b){const A=names_(a),B=names_(b),[s,l]=A.size<B.size?[A,B]:[B,A];let c=0;s.forEach(x=>{if(l.has(x))c++});return s.size?c/s.size:0}
 const worst=(arr,o)=>arr.reduce((m,y)=>Math.max(m,overlap(y,o)),0);
@@ -239,11 +240,11 @@ const trim=t=>{if(t.length<=300)return t;const c=t.slice(0,300);return c.slice(0
 function renderHints(){
   const o=order[r],m=missed.size,h=$('hints'),cd=o.cd;
   const a=o.ans,w=a.split(/\s+/).length,L=[
-    ['🗺️ Map fragment',cd?(cd.sections&&cd.sections.length?'The tome’s main chapters: '+cd.sections.map(esc).join(', ')+'.':'The map is too smudged to read.'):'Unrolling the map…'],
+    ['🗺️ Map fragment',cd?(cd.sections&&cd.sections.length?'The map marks these sections: '+cd.sections.map(esc).join(', ')+'.':'The map is too smudged to read.'):'Unrolling the map…'],
     ['📜 Chronicle',cd?(cd.extract?esc(trim(cd.extract)):'The chronicle crumbled to dust.'):'Deciphering the chronicle…'],
-    ['👣 Well-trodden halls','Everyone takes these, so skip: '+o.top.map(esc).join(', ')+'.'],
-    ['👂 Whisper',cd?(cd.desc?'A voice whispers of a passage described as “'+esc(cd.desc)+'”.':'A voice whispers of a passage beginning with “'+esc(a[0])+'”.'):'Listening at the walls…'],
-    ['🔣 Runes','Carved above one door: it begins with “'+esc(a[0])+'” and runs '+w+' word'+(w>1?'s':'')+', '+a.replace(/\s/g,'').length+' letters.']];
+    ['👣 Well-trodden halls','Everyone clicks these, so skip them: '+o.top.map(esc).join(', ')+'.'],
+    ['👂 Whisper',cd?(cd.desc?'A whisper tells of a link described as “'+esc(cd.desc)+'”.':'A whisper tells of a link that starts with “'+esc(a[0])+'”.'):'Listening at the walls…'],
+    ['🔣 Runes','Runes on the wall spell a link that starts with “'+esc(a[0])+'” and is '+w+' word'+(w>1?'s':'')+', '+a.replace(/\s/g,'').length+' letters long.']];
   const n=Math.min(1+m,MAXH),cost=Math.max(0,m-1)*PEN;
   const head=m?'🕯️'.repeat(Math.min(m,MAXH))+' '+m+' trap'+(m>1?'s':'')+' sprung ('+(cost?'−'+cost+' loot':'the first is free')+')':'🕯️ A lantern lights your map';
   h.innerHTML='<b>'+head+'</b>'
@@ -252,11 +253,11 @@ function renderHints(){
   h.classList.remove('hide');
 }
 
-async function start(){
-  const id=++runId;
+async function start(replay){
+  const id=++runId;replaying=replay===true;
   r=0;total=0;hist=[];used={};missed=new Set();show('load');$('lm').textContent='Lighting the torches…';trail();
   rng=tab==='daily'?seeded('linkless'+today()):Math.random;
-  const sv=tab==='daily'&&loadDaily();if(sv){total=sv.total;hist=sv.hist;finish(true);return}
+  const sv=tab==='daily'&&!replaying&&loadDaily();if(sv){total=sv.total;hist=sv.hist;finish(true);return}
   try{
     if(demo)throw 0;
     if(!INDEX){INDEX=await getJSON('data/index.json');try{EVER=new Set((await getJSON('data/evergreen.json')).map(norm))}catch(e){EVER=new Set()}}
@@ -281,7 +282,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
 
 function round(){
   const p=order[r];pick=null;missed=new Set();
-  $('st').innerHTML='<b>'+Object.keys(p.links).length+'</b> passages · <b>'+p.zero+'</b> secret (under 10 clicks)';
+  $('st').innerHTML='<b>'+Object.keys(p.links).length+'</b> links on this page · <b>'+p.zero+'</b> of them secret (under 10 clicks)';
   $('rn').textContent='Chamber '+(r+1)+' of '+ROUNDS;$('tot').textContent='Loot: '+total;
   $('tl').textContent=p.t;say('');$('in').value='';$('cf').classList.add('hide');
   ensureCtx(p);trail();renderHints();show('play');$('in').focus();
@@ -292,7 +293,7 @@ function lev(a,b){const d=[];for(let i=0;i<=a.length;i++)d[i]=[i];for(let j=1;j<
 function submit(){
   const raw=$('in').value.trim();if(!raw)return;
   const o=order[r],q=norm(raw),names=Object.keys(o.links);
-  if(o.banned[q]){$('cf').classList.add('hide');say('🗝️ “'+raw+'” is a skeleton key: it fits nearly every chamber, so it opens nothing special here. No trap sprung. Try another passage.','key');return}
+  if(o.banned[q]){$('cf').classList.add('hide');say('🗝️ “'+raw+'” is a skeleton key: it appears on far too many pages to count. No trap sprung, so try another link.','key');return}
   const ex=names.find(n=>norm(n)===q)||o.alias[q];if(ex){lock(ex);return}
   let best=null,bd=99;
   names.map(n=>[norm(n),n]).concat(Object.entries(o.alias)).forEach(([k,t])=>{const d=lev(q,k);if(d<bd){bd=d;best=t}});
@@ -300,7 +301,7 @@ function submit(){
   $('cf').classList.add('hide');
   const fresh=!missed.has(q);missed.add(q);ensureCtx(o);renderHints();
   const k=missed.size;
-  say('🪤 A trap! “'+raw+'” is not a passage out of this chamber.'+(!fresh?' (already sprung)':(k===1?' The first trap is free':' −'+PEN+' loot')+(k<MAXH?', and a torch flares to light a clue.':'.')),'trap');
+  say('🪤 Trap! “'+raw+'” isn’t a link on this page.'+(!fresh?' You already tried that one.':(k===1?' The first trap is free':' −'+PEN+' loot')+(k<MAXH?', and a torch lights up a new clue.':'.')),'trap');
 }
 function offer(n){
   const c=$('cf');c.innerHTML='';say('');
@@ -315,15 +316,15 @@ function revealInfo(p,pick){
   const rare=e.filter(x=>x[1]===0).length,top=e.reduce((a,b)=>b[1]>a[1]?b:a);
   const cl=e.map(x=>x[1]).filter(v=>v>0).sort((a,b)=>a-b),med=cl.length?cl[Math.floor(cl.length/2)]:0;
   const less=Math.round(100*e.filter(x=>x[1]>c).length/n),keys=Object.keys(p.banned).length;
-  const F=['<b>'+rare+'</b> of <b>'+n+'</b> passages ('+Math.round(100*rare/n)+'%) had fewer than 10 clicks.',
-    'The best-trodden passage, <b>'+esc(top[0])+'</b>, saw <b>'+top[1].toLocaleString()+'</b> clicks'+(med&&top[1]>=2*med?', about '+Math.round(top[1]/med).toLocaleString()+'× the typical clicked passage.':'.'),
-    less?'Your find was walked less than <b>'+less+'%</b> of this chamber’s passages.':'Your find was the best-trodden passage in this chamber.'];
-  if(keys)F.push('🗝️ <b>'+keys+'</b> skeleton key'+(keys>1?'s':'')+' here fit nearly every chamber, so they were left out of the loot.');
+  const F=['<b>'+rare+'</b> of <b>'+n+'</b> links ('+Math.round(100*rare/n)+'%) had fewer than 10 clicks.',
+    'The most-clicked link, <b>'+esc(top[0])+'</b>, got <b>'+top[1].toLocaleString()+'</b> clicks'+(med&&top[1]>=2*med?', about '+Math.round(top[1]/med).toLocaleString()+'× the typical clicked link.':'.'),
+    less?'Your link was clicked less often than <b>'+less+'%</b> of the links on this page.':'Your link was the most-clicked one on this page.'];
+  if(keys)F.push('🗝️ <b>'+keys+'</b> skeleton key'+(keys>1?'s were':' was')+' left out of the loot: '+(keys>1?'links that appear':'a link that appears')+' on too many pages to count.');
   $('ff').innerHTML=F.map(x=>'<div>• '+x+'</div>').join('');
   const by={};e.forEach(([k])=>{(by[p.tier[k]]=by[p.tier[k]]||[]).push(k)});
   $('ls').innerHTML=TIERS.filter(t=>by[t]).map(t=>{
     const m=by[t],pool=m.filter(x=>x!==pick),ex=pool.length?pool[Math.floor(Math.random()*pool.length)]:pick;
-    return '<div class="row'+(t===p.tier[pick]?' me':'')+'"><span>'+tcol(t)+' · '+LOOT[t]+' loot · '+m.length+' passage'+(m.length>1?'s':'')+'</span><span>'+(ex===pick?'your find':'e.g. '+esc(ex)+' ('+esc(fmt(p.links[ex]))+')')+'</span></div>'}).join('');
+    return '<div class="row'+(t===p.tier[pick]?' me':'')+'"><span>'+tcol(t)+' · '+LOOT[t]+' loot · '+m.length+' link'+(m.length>1?'s':'')+'</span><span>'+(ex===pick?'your find':'e.g. '+esc(ex)+' ('+esc(fmt(p.links[ex]))+')')+'</span></div>'}).join('');
 }
 // Echo: looting the same link again in one delve pays half, then nothing, and earns no untouched bonus.
 function lock(n){
@@ -335,7 +336,7 @@ function lock(n){
   $('sc').textContent=s;$('sc').style.color='var(--t-'+tier+')';
   const c=p.links[pick];
   $('vd').innerHTML='<b>“'+esc(pick)+'”</b> had '+(c===0?'fewer than 10':c.toLocaleString())+' clicks: a '+tcol(tier)+' find worth '+LOOT[tier]+'.'
-    +(rep?' You’ve looted it before, so '+(rep===1?'second pickings are worth half.':'it’s picked clean and worth nothing.'):'')
+    +(rep?' You already looted this link, so it pays '+(rep===1?'half.':'nothing.'):'')
     +(missed.size?(pen?' −'+pen+' for '+missed.size+' traps sprung (the first is free).':' One trap sprung, but the first is free.'):'')
     +(flaw?' +'+flaw+' untouched bonus (no traps sprung).':'');
   $('wl').href='https://en.wikipedia.org/wiki/'+encodeURIComponent(p.t.replace(/ /g,'_'));
@@ -347,10 +348,10 @@ const rank=()=>RANKS.find(x=>total>=x[0]);
 function finish(saved){
   const k=rank();
   $('fs').textContent=total;$('fs').style.color='var(--gold)';
-  $('fv').innerHTML='<b>Rank: '+k[1]+'.</b> '+k[2];
-  $('hist').innerHTML=hist.map(h=>'<div class="row"><span><b>'+esc(h.t)+'</b> → '+esc(h.g)+' '+tcol(h.tier)+(h.rep?' (looted before)':'')+(h.pen?' (−'+h.pen+' traps)':'')+'</span><span>+'+h.s+'</span></div>').join('');
-  const d=tab==='daily';$('sh').classList.toggle('hide',!d);$('again').classList.toggle('hide',d);
-  if(d&&!saved)saveDaily({total,hist});
+  $('fv').innerHTML='<b>Rank: '+k[1]+'.</b> '+k[2]+(replaying?' <i>Practice replay: your saved result for today is unchanged.</i>':'');
+  $('hist').innerHTML=hist.map(h=>'<div class="row"><span><b>'+esc(h.t)+'</b> → '+esc(h.g)+' '+tcol(h.tier)+(h.rep?' (looted before)':'')+(h.pen?' (−'+h.pen+' from traps)':'')+'</span><span>+'+h.s+'</span></div>').join('');
+  const d=tab==='daily';$('sh').classList.toggle('hide',!d||replaying);$('rp').classList.toggle('hide',!d);$('again').classList.toggle('hide',d);
+  if(d&&!saved&&!replaying)saveDaily({total,hist});
   trail();show('end');
 }
 $('sh').onclick=async()=>{
@@ -363,7 +364,8 @@ $('in').addEventListener('input',()=>{say('');$('cf').classList.add('hide')});
 $('in').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
 $('go').onclick=submit;
 $('nx').onclick=()=>{r++;if(r>=ROUNDS){finish();return}round()};
-$('again').onclick=start;
+$('again').onclick=()=>start();
+$('rp').onclick=()=>start(true);
 start();
 </script>
 </body>
